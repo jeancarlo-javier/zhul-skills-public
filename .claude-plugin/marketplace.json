@@ -1,0 +1,11 @@
+{
+  "name": "zhul-skills-public",
+  "owner": { "name": "jeancarlo-javier" },
+  "plugins": [
+    {
+      "name": "zhul",
+      "source": "./",
+      "description": "rqa and test-refine skills for Claude Code."
+    }
+  ]
+}

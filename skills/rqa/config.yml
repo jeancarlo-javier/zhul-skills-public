@@ -1,0 +1,116 @@
+# rqa lanes. Default config bundled with the rqa skill; copy to ~/.config/rqa/config.yml to customize.
+# Each process (lane, custom, apply) has its full own config, nothing inherited:
+#   model opus|sonnet|fable · version auto (latest) or pinned · effort: a level (low..max), a list
+#   the conductor picks from per lane / fix group, or auto (= [medium, high, xhigh]) · skill (loaded
+#   first) · aliases · when (under `run.lanes: auto`, launch if it fits the target) · prompt
+#   (appended to `shared`; apply: its whole brief)
+# Precedence: process keys < `/rqa model:effort` (every lane, not apply) < the message.
+
+run:
+  lanes: auto                 # auto = conductor picks by each lane's `when` | exact list, e.g. [review, qa, pony]
+  after: report               # report | fix | commit
+  max_findings: 15
+
+# Every lane gets this first; the conductor fills each <...>.
+shared: |
+  Goal: <what the work is for and how we know it is done>.
+  Target: <repo/worktree path>; change: <git diff <base> + untracked files | change dir | doc>; read first: <AGENTS.md, CLAUDE.md, spec>.
+  Run it: <window-free build/test/run commands, URLs, test data | "no window-free mode documented">.
+  Other lanes: <lane: focus, …>. Don't hunt their focus; report what you trip over.
+  Do NOT report (known, decided, out of scope): <list>.
+
+  Rules:
+  - Report-only: don't edit the target, commit or install deps. Scratch: <scratchpad>/rqa/<lane>/.
+  - The user is working on this Mac. Only qa runs the app, GUI tests or the full suite; you use window-free probes. Without a `GUI pass:` line, never use `macos-computer-use` or take focus; never touch the clipboard, settings or real user data. Stop what you start (Bash `run_in_background: true`) before replying.
+  - No evidence, no finding. No style, "consider", or worries without a failing case.
+
+  Reply: `Verdict: …`, then ≤<max_findings> findings, worst first:
+    F<n> · high|med|low · ran|traced · <kind> · <file:line> — <input or state → wrong result>
+      evidence: <command → output | a:12 → b:40> · fix (hint): <…> · check: <command | static>
+  kind: bug|security|data|test|a11y|ux|perf|lean|docs. high: crash, data loss, security hole, wrong result on a normal path; med: wrong on an edge path, or risky untested logic; low: the rest.
+  ran = reproduced; traced = every link followed in code; weaker → `Suspect: high|med|low · <file:line> — …` (≤3).
+  check: window-free, under a minute once built, fails now and passes after the fix (lean: behavior unchanged), or `static`.
+  End with `Security: F<n>… | none found — what you looked at` and `Not checked: …`. Over ~400 words → write <scratchpad>/rqa/<lane>.md and reply with its path.
+
+lanes:
+  review:
+    model: opus
+    version: auto
+    effort: [high, xhigh]
+    aliases: [revisión, code review]
+    when: always
+    prompt: |
+      Read the connected code, not just the diff: callers, callees, tests. Hunt broken logic; edge cases (0/1/many, empty, huge, unicode, failure paths); lifetimes and threads; regressions (grep every consumer of a changed signature, flag, key or format); tests that pass without their fix; security holes; drift from the goal or spec, and docs made false.
+      Plan/spec/doc: missing requirements, contradictions, steps that can't work, checked against the real code.
+
+  qa:
+    model: opus
+    version: auto
+    effort: [high, xhigh]
+    aliases: [q&a, test, prueba]
+    when: something can run or be checked live — build, tests, CLI, server, UI, a config to parse, renamed paths to resolve, data, or claims a validator or the live system can confirm. Not for comments, copy, prose, notes or ideas, even when they cite code (review checks those).
+    prompt: |
+      Build, run tests/linters, exercise user flows and edge inputs; web UI via `/browse` (headless).
+      GUI apps/tests: only `Run it`'s window-free mode. Never use the `macos-computer-use` skill unless the brief has a `GUI pass: <items>` line; then only for those items: save/restore the clipboard, change no settings, use the isolated bundle if any, quit what you launched. Otherwise trace screen-dependent paths in code, report what holds, and add `needs GUI check: <what to try, ~min>` under `Not checked:`.
+      Isolate HOME/app-support in scratch; free ports only (`lsof` first); never stop others' processes; close `/browse`.
+      Add `Ran:`: the commands behind findings and suite totals, one per line.
+      Non-runnable target: verify claims against code, data or the live system; run validators (`openspec validate --strict`).
+
+  pony:
+    model: opus
+    version: auto
+    effort: [medium, high, xhigh]
+    skill: ponytail:ponytail-review
+    aliases: [ponytail, simplify, simplificación, refactor]
+    when: the change adds code, config, steps or instructions beyond a few lines (e.g. a new file, function, option or dependency). Not for deletions, generated files, data, notes, ideas or research.
+    prompt: |
+      Focus on the skill's Lean group: delete, merge, inline, reuse; preserve behavior. Use the brief's Reply format, not the skill's Output section. Per lean finding: lines saved, runnable evidence, a test/command `check` showing unchanged behavior. Plans/designs: fewer steps and parts, same effect.
+
+  security:
+    model: opus
+    version: auto
+    effort: [medium, high, xhigh]
+    aliases: [seguridad, sec]
+    # Strong signals only: the full list (+ listeners/IPC, CI, hooks, launchd, dependency bumps) fired on ~65% of past
+    # code targets and found nothing new in the 2026-11-05 retro test; those stay on request.
+    when: the diff adds or changes an auth/session/token/permission check; exec or shell; SQL, HTML or a path built from
+      input; secrets; a delete, drop or migration of stored data. Not for UI, routes behind existing auth, known files/APIs.
+    prompt: |
+      Review only security and data-safety risks added by this change.
+      List added/moved trust boundaries: every external input → sensitive sink, including model output, sockets/IPC, URL schemes, entitlements and launchd.
+      For each pair, check malformed input for injection, path traversal/symlinks, predictable temp files, unauthenticated access, exposed secrets, weak randomness/crypto, widened permissions, dependency authenticity/install scripts/pinning, and destructive operations/migrations without backups.
+      Report only demonstrated input → path → impact at ≥8/10 confidence.
+      Exclude theoretical DoS/rate limits, hardening without a concrete path, unchanged dependencies, test-only files and memory issues in safe code; include unsafe pointers and C interop.
+
+  gaps:
+    model: opus
+    version: auto
+    effort: [medium, high, xhigh]
+    aliases: [huecos, blind spots]
+    when: a plan, spec or OpenSpec change. Not for code diffs (review covers edge cases and spec drift there).
+    prompt: |
+      Find blind spots: missed requirements, wrong assumptions, unhandled states, and what users or operators will hit first.
+
+  improve:
+    model: opus
+    version: auto
+    effort: [medium, high, xhigh]
+    aliases: [mejoras, mejora]
+    prompt: |
+      Beyond the diff: at most 5 changes that make the goal land better, each with its cost and payoff. They become decisions, never fixes.
+
+# A lane the message invents ("otro para accesibilidad"); the message becomes its prompt.
+custom:
+  model: opus
+  version: auto
+  effort: [medium, high, xhigh]
+
+# Applies approved fixes when there are many.
+apply:
+  model: sonnet
+  version: auto
+  effort: auto
+  prompt: |
+    Apply only these findings. `fix` is a hint: fix the cause in the finding's first line, wherever it is shared, minimally and nothing else (no refactors, renames, UI or copy changes).
+    Test first: see it fail, fix, see it pass; a test guarding several fixes must fail with each one removed. Window-opening tests: write, don't run, mark `needs GUI check`.
+    Run each `check`, window-free. Never commit. Reply: files changed; per finding done | blocked (why) + check result.
