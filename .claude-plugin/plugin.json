@@ -1,7 +1,7 @@
 {
   "name": "zhul",
   "version": "0.1.0",
-  "description": "rqa (parallel review, QA and simplify lanes with verified findings) and test-refine (tests that fail only when the code is wrong).",
+  "description": "rqa (parallel review, QA and simplify lanes with verified findings) and test-refine (tests that fail only when the code is wrong) and decision-triage (only human-owned decisions reach the human).",
   "author": { "name": "jeancarlo-javier" },
   "repository": "https://github.com/jeancarlo-javier/zhul-skills-public",
   "license": "MIT"

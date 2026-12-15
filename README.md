@@ -6,10 +6,11 @@ Agent skills for Claude Code.
 |---|---|
 | `rqa` | Runs review, QA, simplify and security lanes as parallel report-only subagents, verifies every finding, and returns one ranked list of fixes. |
 | `test-refine` | Makes a test suite earn its keep: fixes tests that cannot fail, removes tests that are not needed, adds only the missing ones. |
+| `decision-triage` | Routes a coding task's decisions so only those needing human judgment reach the human, prepared and batched, without unnecessary stops. |
 
 ## Install
 
-As a plugin (skills are invoked as `/zhul:rqa` and `/zhul:test-refine`):
+As a plugin (skills are invoked as `/zhul:rqa`, `/zhul:test-refine` and `/zhul:decision-triage`):
 
 ```
 /plugin marketplace add jeancarlo-javier/zhul-skills-public
@@ -22,6 +23,7 @@ Or as plain skills:
 git clone https://github.com/jeancarlo-javier/zhul-skills-public
 ln -s "$PWD/zhul-skills-public/skills/rqa" ~/.claude/skills/rqa
 ln -s "$PWD/zhul-skills-public/skills/test-refine" ~/.claude/skills/test-refine
+ln -s "$PWD/zhul-skills-public/skills/decision-triage" ~/.claude/skills/decision-triage
 ```
 
 ## rqa
